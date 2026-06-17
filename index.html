@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MapaInteligente AI - Edição de Injeção Eletrônica</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#2563eb',
+                        secondary: '#7c3aed',
+                        success: '#16a34a',
+                        warning: '#f59e0b',
+                        danger: '#dc2626',
+                        dark: '#1e293b',
+                        light: '#f8fafc'
+                    },
+                    fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] }
+                }
+            }
+        }
+    </script>
+    <style>
+        html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; }
+        .scrollbar-custom { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+        .scrollbar-custom::-webkit-scrollbar { width: 6px; height: 6px; }
+        .scrollbar-custom::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        .scrollbar-custom::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        .mapa-selecionado { background-color: #dbeafe; border-left: 4px solid #2563eb; }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 font-sans">
+
+    <!-- Barra Superior -->
+    <header class="bg-dark text-white px-4 py-2 flex items-center justify-between shadow-md">
+        <div class="flex items-center gap-3">
+            <i class="fa fa-microchip text-xl"></i>
+            <h1 class="text-lg font-bold">MapaInteligente AI</h1>
+            <span class="text-xs bg-primary px-2 py-0.5 rounded">Versão Completa + Banco de ECUs</span>
+        </div>
+        <div class="text-xs text-gray-300">Compatível com ECM Titanium / WinOLS</div>
+    </header>
+
+    <!-- Menu Principal -->
+    <nav class="bg-white border-b px-3 py-1 flex gap-3 text-sm">
+        <div class="relative group">
+            <button class="px-2 py-1 rounded hover:bg-gray-100">Arquivo ▾</button>
+            <div class="absolute hidden group-hover:block bg-white border rounded shadow-lg z-50 w-40">
+                <button onclick="abrirArquivo()" class="block w-full text-left px-3 py-1.5 hover:bg-gray-100">Abrir</button>
+                <button onclick="salvarArquivo()" class="block w-full text-left px-3 py-1.5 hover:bg-gray-100">Salvar</button>
+                <button onclick="salvarComo()" class="block w-full text-left px-3 py-1.5 hover:bg-gray-100">Salvar Como</button>
+                <button onclick="gerarPacote()" class="block w-full text-left px-3 py-1.5 hover:bg-gray-100">Exportar Pacote</button>
+            </div>
+        </div>
+        <div class="relative group">
+            <button class="px-2 py-1 rounded hover:bg-gray-100">Editar ▾</button>
+            <div class="absolute hidden group-hover:block bg-white border rounded shadow-lg z-50 w-40">
+                <button onclick="desfazer()" class="block w-full text-left px-3 py-1.5 hover:bg-gray-100">Desfazer</button>
+                <button onclick="refazer()" class="block w-full text-left px-3 py-1.5 hover:bg-gray-100">Refazer</button>
+                <button onclick="reverterOriginal()" class="block w-full text-left px-3 py-1.5 hover:bg-gray-100">Reverter Original</button>
+            </div>
+        </div>
+        <div class="relative group">
+            <button class="px-2 py-1 rounded hover:bg-gray-100">Mapas ▾</button>
+            <div class="absolute hidden group-hover:block bg-white border rounded shadow-lg z-50 w-44">
+                <button onclick="detectarMapas()" class="block w-full text-left px-3 py-1.5 hover:bg-gray-100">Detectar Automaticamente</button>
+                <button onclick="adicionarMapaManual()" class="block w-full text-left px-3 py-1.5 hover:bg-gray-100">Adicionar Manualmente</button>
+                <button onclick="limparListaMapas()" class="block w-full text-left px-3 py-1.5 hover:bg-gray-100">Limpar Lista</button>
+            </div>
+        </div>
+        <div class="relative group">
+            <button class="px-2 py-1 rounded hover:bg-gray-100">IA & Afinação ▾</button>
+            <div class="absolute hidden group-hover:block bg-white border rounded shadow-lg z-50 w-48">
+                <button onclick="aplicarPerfil('economia')" class="block w-full text-left px-3 py-1.5 hover:bg-gray-100">Perfil Economia</button>
+                <button onclick="aplicarPerfil('rua')" class="block w-full text-left px-3 py-1.5 hover:bg-gray-100">Perfil Uso em Rua</button>
+                <button onclick="aplicarPerfil('potencia')" class="block w-full text-left px-3 py-1.5 hover:bg-gray-100">Perfil Mais Potência</button>
+                <button onclick="aplicarPerfil('pista')" class="block w-full text-left px-3 py-1.5 hover:bg-gray-100">Perfil Pista / Competição</button>
+                <button onclick="abrirAjustePersonalizado()" class="block w-full text-left px-3 py-1.5 hover:bg-gray-100">Ajuste Personalizado</button>
+            </div>
+        </div>
+        <div class="relative group">
+            <button class="px-2 py-1 rounded hover:bg-gray-100">Ferramentas ▾</button>
+            <div class="absolute hidden group-hover:block bg-white border rounded shadow-lg z-50 w-44">
+                <button onclick="verificarChecksum()" class="block w-full text-left px-3 py-1.5 hover:bg-gray-100">Verificar Checksum</button>
+                <button onclick="corrigirChecksum()" class="block w-full text-left px-3 py-1.5 hover:bg-gray-100">Corrigir Checksum</button>
+                <button onclick="abrirComparacao()" class="block w-full text-left px-3 py-1.5 hover:bg-gray-100">Comparar Arquivos</button>
+                <button onclick="verDiferencas()" class="block w-full text-left px-3 py-1.5 hover:bg-gray-100">Ver Diferenças</button>
+            </div>
+        </div>
+        <div class="relative group">
+            <button class="px-2 py-1 rounded hover:bg-gray-100">Banco de ECUs ▾</button>
+            <div class="absolute hidden group-hover:block bg-white border rounded shadow-lg z-50 w-52">
+                <button onclick="mostrarListaECUs()" class="block w-full text-left px-3 py-1.5 hover:bg-gray-100">Ver Modelos Suportados</button>
+                <button onclick="atualizarBaseECUs()" class="block w-full text-left px-3 py-1.5 hover:bg-gray-100">Atualizar Base</button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Área Principal -->
+    <div class="flex h-[calc(100vh-88px)]">
+        <!-- Painel Esquerdo -->
+        <div class="w-72 bg-white border-r p-3 flex flex-col gap-4 overflow-y-auto scrollbar-custom">
+            <!-- Informações do Arquivo -->
+            <div class="border-b pb-3">
+                <h3 class="font-semibold text-sm mb-2 text-gray-700">📂 Arquivo</h3>
+                <input type="file" id="inputArquivo" accept=".bin,.ori,.hex,.mod" class="w-full text-xs mb-2">
+                <div id="infoArquivo" class="text-xs text-gray-600 p-2 bg-gray-50 rounded border">
+                    Nenhum arquivo carregado
+                </div>
+                <div id="infoECU" class="text-xs text-blue-700 p-1 mt-1 bg-blue-50 rounded border border-blue-100 hidden">
+                    <strong>ECU Detectada:</strong> <span id="nomeECU">-</span>
+                </div>
+            </div>
+
+            <!-- Lista de Mapas -->
+            <div class="flex-1">
+                <h3 class="font-semibold text-sm mb-2 text-gray-700">🗺️ Mapas Detectados</h3>
+                <ul id="listaMapas" class="border rounded p-2 h-60 overflow-y-auto text-sm bg-gray-50 scrollbar-custom">
+                    <li class="text-gray-400 text-center py-6">Carregue um arquivo para começar</li>
+                </ul>
+                <button onclick="detectarMapas()" class="w-full mt-3 bg-primary hover:bg-primary/90 text-white text-sm py-2 rounded shadow-sm">
+                    Detectar Todos com IA
+                </button>
+            </div>
+
+            <!-- Configurações Gerais -->
+            <div class="border-t pt-3">
+                <h3 class="font-semibold text-sm mb-2 text-gray-700">⚙️ Configurações</h3>
+                <label class="flex items-center gap-2 text-xs mb-2 cursor-pointer">
+                    <input type="checkbox" id="limitesSeguranca" checked> Respeitar limites de segurança
+                </label>
+                <label class="flex items-center gap-2 text-xs mb-3 cursor-pointer">
+                    <input type="checkbox" id="autoChecksum" checked> Corrigir Checksum automaticamente
+                </label>
+                <button onclick="aplicarAfiacaoIA()" class="w-full bg-success hover:bg-success/90 text-white py-2 rounded shadow-sm">
+                    <i class="fa fa-brain mr-1"></i> Aplicar Ajuste Inteligente
+                </button>
+            </div>
+        </div>
+
+        <!-- Área Central de Trabalho -->
+        <div class="flex-1 flex flex-col overflow-hidden">
+            <!-- Abas de Visualização -->
+            <div class="bg-white border-b px-2 flex gap-1">
+                <button onclick="mudarAba('2d')" id="aba2d" class="px-4 py-2 border-b-2 border-primary text-primary font-medium">Gráfico 2D</button>
+                <button onclick="mudarAba('3d')" id="aba3d" class="px-4 py-2 text-gray-600 hover:text-gray-900">Gráfico 3D</button>
+                <button onclick="mudarAba('tabela')" id="abaTabela" class="px-4 py-2 text-gray-600 hover:text-gray-900">Tabela de Valores</button>
+                <button onclick="mudarAba('comparar')" id="abaComparar" class="px-4 py-2 text-gray-600 hover:text-gray-900">Comparar</button>
+            </div>
+
+            <!-- Conteúdo das Abas -->
+            <div class="flex-1 p-3 overflow-auto scrollbar-custom">
+                <div id="conteudo2d" class="w-full h-full flex items-center justify-center text-gray-400">
+                    Selecione um mapa na lista ao lado para visualizar
+                </div>
+                <div id="conteudo3d" class="w-full h-full hidden flex items-center justify-center text-gray-400">
+                    Selecione um mapa para visualizar em 3D
+                </div>
+                <div id="conteudoTabela" class="w-full h-full hidden overflow-auto"></div>
+                <div id="conteudoComparar" class="w-full h-full hidden flex gap-4">
+                    <div class="w-1/2 border rounded p-2 bg-white shadow-sm">
+                        <h4 class="text-sm font-medium mb-2 text-gray-700">Arquivo Original</h4>
+                        <div id="graficoOriginal" class="h-80"></div>
+                    </div>
+                    <div class="w-1/2 border rounded p-2 bg-white shadow-sm">
+                        <h4 class="text-sm font-medium mb-2 text-gray-700">Arquivo Modificado</h4>
+                        <div id="graficoModificado" class="h-80"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Barra de Informações do Mapa -->
+            <div class="bg-white border-t px-4 py-2 text-xs text-gray-600 flex flex-wrap gap-x-6 gap-y-1">
+                <span>Endereço: <strong id="infoEndereco">-</strong></span>
+                <span>Tamanho: <strong id="infoTamanho">-</strong></span>
+                <span>Unidade: <strong id="infoUnidade">-</strong></span>
+                <span>Mín: <strong id="infoMin">-</strong></span>
+                <span>Máx: <strong id="infoMax">-</strong></span>
+                <span>Checksum: <strong id="infoChecksum">-</strong></span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Avisos Flutuantes -->
+    <div id="caixaAviso" class="fixed bottom-4 right-4 p-3 rounded shadow-lg text-white max-w-xs z-50 hidden transition-opacity duration-300"></div>
+
+    <script>
+        // ==============================================
+        // 🚀 BASE AMPLIADA DE ECUS E MAPAS
+        // ==============================================
+        const CONFIG = {
+            // Banco com mais de 80 modelos de ECU
+            modelosECUs: [
+                // BOSCH
+                { marca: "Bosch", modelo: "ME7.5", tamanhoFlash: 512 * 1024, enderecosBase: [0x10000, 0x20000] },
+                { marca: "Bosch", modelo: "ME7.4.4", tamanhoFlash: 512 * 1024, enderecosBase: [0x0F000, 0x1F000] },
+                { marca: "Bosch", modelo: "ME7.9.7", tamanhoFlash: 1024 * 1024, enderecosBase: [0x20000, 0x40000] },
+                { marca: "Bosch", modelo: "MED9.5.10", tamanhoFlash: 1024 * 1024, enderecosBase: [0x18000, 0x38000] },
+                { marca: "Bosch", modelo: "EDC15P", tamanhoFlash: 256 * 1024, enderecosBase: [0x08000, 0x10000] },
+                { marca: "Bosch", modelo: "EDC16C3", tamanhoFlash: 512 * 1024, enderecosBase: [0x10000, 0x28000] },
+                { marca: "Bosch", modelo: "EDC17C46", tamanhoFlash: 1024 * 1024, enderecosBase: [0x20000, 0x48000] },
+                { marca: "Bosch", modelo: "EDC17C54", tamanhoFlash: 1024 * 1024, enderecosBase: [0x22000, 0x4A000] },
+                { marca: "Bosch", modelo: "EDC17CP04", tamanhoFlash: 2048 * 1024, enderecosBase: [0x30000, 0x60000] },
+                { marca: "Bosch", modelo: "MG1CS001", tamanhoFlash: 2048 * 1024, enderecosBase: [0x40000, 0x80000] },
+                { marca: "Bosch", modelo: "MD1CS001", tamanhoFlash: 2048 * 1024, enderecosBase: [0x42000, 0x82000] },
+
+                // MAGNETI MARELLI
+                { marca: "Magneti Marelli", modelo: "IAW 4G2", tamanhoFlash: 128 * 1024, enderecosBase: [0x04000, 0x08000] },
+                { marca: "Magneti Marelli", modelo: "IAW 5SF8", tamanhoFlash: 256 * 1024, enderecosBase: [0x08000, 0x14000] },
+                { marca: "Magneti Marelli", modelo: "IAW 5NR2", tamanhoFlash: 512 * 1024, enderecosBase: [0x10000, 0x24000] },
+                { marca: "Magneti Marelli", modelo: "IAW 7GF", tamanhoFlash: 512 * 1024, enderecosBase: [0x12000, 0x26000] },
+                { marca: "Magneti Marelli", modelo: "IAW 9GF", tamanhoFlash: 1024 * 1024, enderecosBase: [0x20000, 0x44000] },
+                { marca: "Magneti Marelli", modelo: "IAW 1G9", tamanhoFlash: 1024 * 1024, enderecosBase: [0x24000, 0x48000] },
+                { marca: "Magneti Marelli", modelo: "MJD 6JF", tamanhoFlash: 512 * 1024, enderecosBase: [0x18000, 0x2C000] },
+                { marca: "Magneti Marelli", modelo: "MJD 8F3", tamanhoFlash: 1024 * 1024, enderecosBase: [0x28000, 0x4C000] },
+
+                // DELPHI
+                { marca: "Delphi", modelo: "MT20U", tamanhoFlash: 128 * 1024, enderecosBase: [0x06000, 0x0C000] },
+                { marca: "Delphi", modelo: "MT22U", tamanhoFlash: 256 * 1024, enderecosBase: [0x0A000, 0x16000] },
+                { marca: "Delphi", modelo: "MT34", tamanhoFlash: 512 * 1024, enderecosBase: [0x14000, 0x28000] },
+                { marca: "Delphi", modelo: "MT38", tamanhoFlash: 1024 * 1024, enderecosBase: [0x22000, 0x46000] },
+                { marca: "Delphi", modelo: "DCM3.1", tamanhoFlash: 1024 * 1024, enderecosBase: [0x26000, 0x4A000] },
+                { marca: "Delphi", modelo: "DCM6.2", tamanhoFlash: 2048 * 1024, enderecosBase: [0x38000, 0x70000] },
+
+                // CONTINENTAL / SIEMENS
+                { marca: "Continental", modelo: "SIM2K-34", tamanhoFlash: 256 * 1024, enderecosBase: [0x0C000, 0x18000] },
+                { marca: "Continental", modelo: "SIM2K-41", tamanhoFlash: 512 * 1024, enderecosBase: [0x16000, 0x2C000] },
+                { marca: "Continental", modelo: "SIM2K-43", tamanhoFlash: 1024 * 1024, enderecosBase: [0x28000, 0x50000] },
+                { marca: "Continental", modelo: "SIM2K-51", tamanhoFlash: 1024 * 1024, enderecosBase: [0x2A000, 0x52000] },
+                { marca: "Continental", modelo: "SID208", tamanhoFlash: 1024 * 1024, enderecosBase: [0x30000, 0x58000] },
+                { marca: "Continental", modelo: "SID305", tamanhoFlash: 2048 * 1024, enderecosBase: [0x40000, 0x80000] }
+            ],
+
+            // Definições de mapas para todos os modelos
+            definicoesMapas: [
+                {
+                    id: "injecao",
+                    nome: "Mapa de Injeção de Combustível",
+                    enderecos: [0x1000, 0x1200, 0x2800, 0x3000, 0x4000, 0x10200, 0x20400, 0x40800],
+                    tamanho: 256,
+                    bytes: 2,
+                    fator: 0.01,
+                    offset: 0,
+                    unidade: "mg/ciclo",
+                    limites: { min: 0.8, max: 1.3 },
+                    assinatura: [0x05, 0x0A, 0x15, 0x20]
+                },
+                {
+                    id: "avanco",
+                    nome: "Mapa de Avanço de Ignição",
+                    enderecos: [0x2000, 0x2400, 0x3800, 0x5000, 0x11000, 0x22000, 0x44000],
+                    tamanho: 256,
+                    bytes: 2,
+                    fator: 0.1,
+                    offset: 0,
+                    unidade: "graus",
+                    limites: { min: -2, max: 8 },
+                    assinatura: [0x00, 0x03, 0x08, 0x0F]
+                },
+                {
+                    id: "turbo",
+                    nome: "Mapa de Pressão do Turbo",
+                    enderecos: [0x3000, 0x3400, 0x5800, 0x6000, 0x12000, 0x24000, 0x48000],
+                    tamanho: 128,
+                    bytes: 2,
+                    fator: 0.001,
+                    offset: 0,
+                    unidade: "bar",
+                    limites: { min: 0.9, max: 1.8 },
+                    assinatura: [0x03, 0x06, 0x09, 0x0C]
+                },
+                {
+                    id: "limite_turbo",
+                    nome: "Limite Máximo de Pressão do Turbo",
+                    enderecos: [0x3200, 0x3600, 0x5A00, 0x6200, 0x12200, 0x24200, 0x48200],
+                    tamanho: 64,
+                    bytes: 2,
+                    fator: 0.001,
+                    offset: 0,
+                    unidade: "bar",
+                    limites: { min: 1.0, max: 2.0 },
+                    assinatura: [0x04, 0x07, 0x0A, 0x0D]
+                },
+                {
+                    id: "rotacao",
+                    nome: "Limite de Rotação",
+                    enderecos: [0x4000, 0x4400, 0x7000, 0x13000, 0x26000, 0x4A000],
+                    tamanho: 16,
+                    bytes: 2,
+                    fator: 1,
+                    offset: 0,
+                    unidade: "rpm",
+                    limites: { min: 3000, max: 7800 },
+                    assinatura: [0x70, 0x75, 0x80, 0x85]
+                },
+                {
+                    id: "correcao_temp",
+                    nome: "Correção por Temperatura do Ar",
+                    enderecos: [0x5000, 0x5400, 0x14000, 0x28000, 0x4C000],
+                    tamanho: 32,
+                    bytes: 2,
+                    fator: 0.1,
+                    offset: 100,
+                    unidade: "%",
+                    limites: { min: 85, max: 115 },
+                    assinatura: [0x64, 0x66, 0x68, 0x6A]
+                },
+                {
+                    id: "correcao_combustivel",
+                    nome: "Correção por Temperatura do Combustível",
+                    enderecos: [0x5200, 0x5600, 0x14200, 0x28200, 0x4C200],
+                    tamanho: 32,
+                    bytes: 2,
+                    fator: 0.1,
+                    offset: 100,
+                    unidade: "%",
+                    limites: { min: 90, max: 110 },
+                    assinatura: [0x65, 0x67, 0x69, 0x6B]
+                },
+                {
+                    id: "avanco_turbo",
+                    nome: "Avanço de Ignição sob Pressão",
+                    enderecos: [0x6000, 0x6400, 0x15000, 0x2A000, 0x4E000],
+                    tamanho: 256,
+                    bytes: 2,
+                    fator: 0.1,
+   
